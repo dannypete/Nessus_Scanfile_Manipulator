@@ -118,7 +118,10 @@ def _parse_server_preferences(ctx, args):
         preference_value = preference_elem.find("value").text
         if preference_name == "plugin_set" and not args.include_pluginset:
             plugin_count = len(preference_value.split(";"))
-            preference_value = f"<<TRUNCATED--Number of plugins enabled: {plugin_count}. Use argument --include-pluginset to see full list.>>"
+            preference_value = (
+                f"<<TRUNCATED--Number of plugins enabled: {plugin_count}. "
+                "Use argument --include-pluginset to see full list.>>"
+            )
 
         server_prefs[preference_name] = preference_value
 

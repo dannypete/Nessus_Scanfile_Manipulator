@@ -89,11 +89,30 @@ def get_unique_vulns(args):
     for k in sorted_keys:
         if args.by_ip:
             sorted_res.append(
-                f"Plugin_Name: {vulns_by_id[k]['plugin_name']}\nSeverity: {vulns_by_id[k]['severity']}\nRisk: {vulns_by_id[k]['risk']}\nAffected_Hosts: {','.join(sorted(vulns_by_id[k]['affected_hosts'], key=lambda x: ipaddress.ip_address(x.split(':')[0])))}\nDescription: {vulns_by_id[k]['description']}\nSolution: {vulns_by_id[k]['solution']}\nPlugin ID: {k}\nPlugin Type: {vulns_by_id[k]['plugin_type']}\n"
+                f"Plugin_Name: {vulns_by_id[k]['plugin_name']}\n"
+                f"Severity: {vulns_by_id[k]['severity']}\n"
+                f"Risk: {vulns_by_id[k]['risk']}\n"
+                f"Affected_Hosts: "
+                f"{
+                    ','.join(
+                        sorted(vulns_by_id[k]['affected_hosts'], key=lambda x: ipaddress.ip_address(x.split(':')[0]))
+                    )
+                }\n"
+                f"Description: {vulns_by_id[k]['description']}\n"
+                f"Solution: {vulns_by_id[k]['solution']}\n"
+                f"Plugin ID: {k}\n"
+                f"Plugin Type: {vulns_by_id[k]['plugin_type']}\n"
             )
         else:
             sorted_res.append(
-                f"Plugin_Name: {vulns_by_id[k]['plugin_name']}\nSeverity: {vulns_by_id[k]['severity']}\nRisk: {vulns_by_id[k]['risk']}\nAffected_Hosts: {','.join(sorted(vulns_by_id[k]['affected_hosts']))}\nDescription: {vulns_by_id[k]['description']}\nSolution: {vulns_by_id[k]['solution']}\nPlugin ID: {k}\nPlugin Type: {vulns_by_id[k]['plugin_type']}\n"
+                f"Plugin_Name: {vulns_by_id[k]['plugin_name']}\n"
+                f"Severity: {vulns_by_id[k]['severity']}\n"
+                f"Risk: {vulns_by_id[k]['risk']}\n"
+                f"Affected_Hosts: {','.join(sorted(vulns_by_id[k]['affected_hosts']))}\n"
+                f"Description: {vulns_by_id[k]['description']}\n"
+                f"Solution: {vulns_by_id[k]['solution']}\n"
+                f"Plugin ID: {k}\n"
+                f"Plugin Type: {vulns_by_id[k]['plugin_type']}\n"
             )
 
     return "\n".join(sorted_res)
@@ -118,7 +137,13 @@ def get_vulns_per_host(args):
         for finding in sorted(
             host_vulns[host], key=lambda x: (-x["severity"], x["service"], x["port"], x["plugin_name"])
         ):
-            res += f'\tSeverity="{finding["severity"]}" Finding="{finding["plugin_name"]}" ID="{finding["plugin_id"]}" Port="{finding["protocol"] + ":" + str(finding["port"])}" Service="{finding["service"]}"\n'
+            res += (
+                f'\tSeverity="{finding["severity"]}" '
+                f'Finding="{finding["plugin_name"]}" '
+                f'ID="{finding["plugin_id"]}" '
+                f'Port="{finding["protocol"] + ":" + str(finding["port"])}" '
+                f'Service="{finding["service"]}"\n'
+            )
         res += "\n"
 
     return res
@@ -141,7 +166,15 @@ def get_all_vulns(args):
 
     res = ""
     for finding in vuln_details:
-        res += f'Severity="{finding["severity"]}" Finding="{finding["plugin_name"]}" ID="{finding["plugin_id"]}" Host="{finding["host_name"]}" Port="{finding["protocol"] + ":" + str(finding["port"])}" Service="{finding["service"]}" Plugin_Output="{finding["plugin_output"]}"\n'
+        res += (
+            f'Severity="{finding["severity"]}" '
+            f'Finding="{finding["plugin_name"]}" '
+            f'ID="{finding["plugin_id"]}" '
+            f'Host="{finding["host_name"]}" '
+            f'Port="{finding["protocol"] + ":" + str(finding["port"])}" '
+            f'Service="{finding["service"]}" '
+            f'Plugin_Output="{finding["plugin_output"]}"\n'
+        )
 
     return res
 

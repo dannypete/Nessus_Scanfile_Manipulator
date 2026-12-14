@@ -159,7 +159,15 @@ def _format_compliance_output_text(result_dict: dict):
         print(f"SEVERITY:  {result_dict[key][0]['severity']}")
         print(f"CHECK RESULT:  {result_dict[key][0]['checkResult']}")
         print(
-            f"AFFECTED HOSTS:\n  {' '.join([result_dict[key][i]['hostName'] + '/' + result_dict[key][i]['database'] for i in range(len(result_dict[key]))])}"
+            f"AFFECTED HOSTS:\n  "
+            f"{
+                ' '.join(
+                    [
+                        result_dict[key][i]['hostName'] + '/' + result_dict[key][i]['database']
+                        for i in range(len(result_dict[key]))
+                    ]
+                )
+            }"
         )
         print(f"DESCRIPTION:  {result_dict[key][0]['description']}")
         print(f"EVIDENCE:  {result_dict[key][0]['policyValue']}")

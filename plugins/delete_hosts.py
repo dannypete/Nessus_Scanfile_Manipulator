@@ -78,7 +78,7 @@ def insert_subparser(subparser):
     )
 
 
-def handle(args):
+def handle(args) -> str:
     remove_by: FilterParameters = [fp for fp in FilterParameters if str(fp) == args.remove_by][0]
     negate: bool = args.negate
     case_sensitive: bool = args.case_sensitive
@@ -87,24 +87,34 @@ def handle(args):
     if case_sensitive and remove_by in (FilterParameters.ip, FilterParameters.was_credential_scanned):
         logger.warning(f"'Case sensitive' flag doesn't have any effect on filter type {remove_by}")
 
+    filter_value_list: list[str]
     if args.filter_value:
-        filter_value_list: list[str] = args.filter_value.split(",")
+        filter_value_list = args.filter_value.split(",")
     else:
-        filter_value_list: list[str] = open(args.filter_value_file).read().splitlines(keepends=False)
+        filter_value_list = open(args.filter_value_file).read().splitlines(keepends=False)
 
     logger.debug(
-        f'Input filter is: "Host\'s {remove_by} {"is" if not negate else "is NOT"} among {filter_value_list}" (case-sensitive={case_sensitive})'
+        f"Input filter is: \"Host's {remove_by} {'is' if not negate else 'is NOT'} among "
+        f'{filter_value_list}" (case-sensitive={case_sensitive})'
     )
 
     context = iterparse_nessus(get_input_source(args), tag="ReportHost")
     dry_run_res = []
     for _, host in context:
         host_name: str = host.get("name")
-        host_value = parse_nessus_host_value(host, remove_by)
+        host_props = get_host_properties_dict(host.find("HostProperties"))
+
+        if remove_by == FilterParameters.partial_cpe:
+            cpes = [host_props[k] for k in host_props if k.startswith(FilterParameters.partial_cpe.value)]
+            host_value: str | None = ",".join(cpes) or None
+        else:
+            host_value = host_props.get(remove_by.value)
+        logger.debug(f"Parsed host value from the scan file: {host_value}")
 
         if host_value is None:
             logger.debug(
-                f'HostProperty tag named "{remove_by}" not found for host named "{host_name}", therefore there is not a match.'
+                f'HostProperty tag named "{remove_by}" not found'
+                f' for host named "{host_name}", therefore there is not a match.'
             )
             continue
 
@@ -119,7 +129,10 @@ def handle(args):
             rdns = host_props.get("host-rdns", "None Reported")
             ip = host_props.get("host-ip", "None Reported")
             fqdn = host_props.get("host-fqdn", "None Reported")
-            msg = f"Host named \"{host_name}\" (IP={ip}, FQDN={fqdn}, CPE='{cpe}', RDNS='{rdns}') would have been removed using provided filter"
+            msg = (
+                f"Host named \"{host_name}\" (IP={ip}, FQDN={fqdn}, CPE='{cpe}', RDNS='{rdns}') "
+                f"would have been removed using provided filter"
+            )
             print(msg)
             dry_run_res.append(msg)
 
@@ -153,7 +166,8 @@ def check_hostvalue_in_fvlist(
 
 def determine_match(remove_by: FilterParameters, filter_value: str, host_value: str, case_sensitive: bool):
     logger.debug(
-        f"Determining if '{host_value}' {'(with case-sensitivity) ' if case_sensitive else ''}matches filter value '{filter_value}' with filter logic for {remove_by}."
+        f"Determining if '{host_value}' {'(with case-sensitivity) ' if case_sensitive else ''}matches "
+        f"filter value '{filter_value}' with filter logic for {remove_by}."
     )
 
     if remove_by == FilterParameters.ip:
@@ -171,22 +185,7 @@ def determine_match(remove_by: FilterParameters, filter_value: str, host_value: 
         values_match = host_value.lower() == filter_value.lower()
 
     logger.debug(
-        f"Determined that '{filter_value}' preliminarily {'does' if values_match else 'does not'} match the provided filter"
+        f"Determined that '{filter_value}' preliminarily {'does' if values_match else 'does not'} "
+        f"match the provided filter"
     )
     return values_match
-
-
-def parse_nessus_host_value(hostnode, remove_by: FilterParameters) -> str | None:
-    if remove_by == FilterParameters.partial_cpe:
-        # fuzzy match on provided CPE, so don't use the exact matching of get_nessus_hostproperty_by_name()
-        host_value = [
-            tag.text
-            for _, tag in ET.iterwalk(hostnode.find("HostProperties"), tag="tag")
-            if tag.get("name").startswith(str(FilterParameters.partial_cpe.value))
-        ]
-        host_value = ",".join(host_value) or None
-    else:
-        host_value = get_host_properties_dict(hostnode.find("HostProperties")).get(remove_by.value, None)
-
-    logger.debug(f"Parsed host value from the scan file: {host_value}")
-    return host_value

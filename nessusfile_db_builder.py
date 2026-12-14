@@ -47,9 +47,8 @@ if __name__ == "__main__":
     else:
         log_level = logging.WARN
 
-    l = logging.getLogger(__name__)
-    l.setLevel(log_level)
-    l.addHandler(root_handler)
+    logger.setLevel(log_level)
+    logger.addHandler(root_handler)
 
     logger.debug(f"Args: {args}")
 

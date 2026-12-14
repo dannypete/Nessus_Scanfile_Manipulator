@@ -6,12 +6,4 @@ from .scanner.scan_job import ScanJob
 from .scanner.scanner_plugin import ScannerPlugin
 from .scanner.scanner_type import ScannerType
 
-__all__ = [
-    "Base",
-    "ReportFinding",
-    "ReportHost",
-    "ReportHostScanMetadata",
-    "ScanJob",
-    "ScannerPlugin",
-    "ScannerType"
-]
+__all__ = ["Base", "ReportFinding", "ReportHost", "ReportHostScanMetadata", "ScanJob", "ScannerPlugin", "ScannerType"]

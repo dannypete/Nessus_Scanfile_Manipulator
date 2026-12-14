@@ -1,13 +1,8 @@
-from typing import TYPE_CHECKING
-
 from sqlalchemy import JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from common.models.base import Base
 from common.models.report_host.host_scan_metadata import ReportHostScanMetadata
-
-if TYPE_CHECKING:
-    pass
 
 
 def _findings_secondaryjoin():
@@ -24,7 +19,7 @@ class ReportHost(Base):
     name: Mapped[str] = mapped_column(primary_key=True)
     ip_address: Mapped[str] = mapped_column(primary_key=True)
     fqdn: Mapped[str | None]
-    json: Mapped[JSON | None] = mapped_column(JSON)
+    json: Mapped[dict[str, str] | None] = mapped_column(JSON)
 
     scans: Mapped[list[ReportHostScanMetadata]] = relationship(
         back_populates="report_host", cascade="all, delete-orphan"

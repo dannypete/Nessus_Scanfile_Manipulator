@@ -6,11 +6,11 @@ from sqlalchemy.ext.associationproxy import AssociationProxy, association_proxy
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from common.models.base import Base
-from common.models.report_host.host_scan_metadata import ReportHostScanMetadata
 from common.models.scanner.scanner_plugin import ScannerPlugin
 
 if TYPE_CHECKING:
     from common.models.report_host.host import ReportHost
+    from common.models.report_host.host_scan_metadata import ReportHostScanMetadata
 
 
 class ReportFinding(Base):
@@ -35,7 +35,7 @@ class ReportFinding(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    scan_id: Mapped[int] = mapped_column(ForeignKey(ReportHostScanMetadata.id))
+    scan_id: Mapped[int] = mapped_column(ForeignKey("report_host_scan_metadata.id"))
     item_index: Mapped[int]  # position of this <ReportItem> within its <ReportHost>
     scanner_plugin_plugin_id: Mapped[str]
     scanner_plugin_scanner_name: Mapped[str]
@@ -51,7 +51,7 @@ class ReportFinding(Base):
     service: Mapped[str]
     risk: Mapped[str]
 
-    scan: Mapped[ReportHostScanMetadata] = relationship(back_populates="findings")
+    scan: Mapped["ReportHostScanMetadata"] = relationship(back_populates="findings")
     scanner_plugin: Mapped[ScannerPlugin] = relationship(back_populates="findings")
 
     report_host: AssociationProxy["ReportHost"] = association_proxy("scan", "report_host")

@@ -5,6 +5,7 @@ from sqlalchemy import ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from common.models.base import Base
+from common.models.scanner.scanner_type import ScannerType
 from common.models.types import UTCDateTime
 
 if TYPE_CHECKING:
@@ -41,3 +42,4 @@ class ScanJob(Base):
     host_scans: Mapped[list["ReportHostScanMetadata"]] = relationship(
         back_populates="scan_job", cascade="all, delete-orphan"
     )
+    scanner_type: Mapped[ScannerType] = relationship(back_populates="scan_jobs")

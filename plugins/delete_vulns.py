@@ -82,7 +82,7 @@ def insert_subparser(subparser):
     )
 
 
-def handle(args):
+def handle(args) -> str:
     remove_by: FilterParameters = [fp for fp in FilterParameters if str(fp) == args.remove_by][0]
     negate: bool = args.negate
     case_sensitive: bool = args.case_sensitive
@@ -99,13 +99,15 @@ def handle(args):
         logger.warning(f"'Case sensitive' flag doesn't have any effect on filter type {remove_by}")
         time.sleep(0.2)  # give user a chance to read the warning before the output starts
 
+    filter_value_list: list[str]
     if args.filter_value:
-        filter_value_list: list[str] = args.filter_value.split(",")
+        filter_value_list = args.filter_value.split(",")
     else:
-        filter_value_list: list[str] = open(args.filter_value_file).read().splitlines(keepends=False)
+        filter_value_list = open(args.filter_value_file).read().splitlines(keepends=False)
 
     logger.debug(
-        f'Input filter is: "Finding {remove_by} {"is" if not negate else "is NOT"} among {filter_value_list}" (case-sensitive={case_sensitive})'
+        f'Input filter is: "Finding {remove_by} {"is" if not negate else "is NOT"} '
+        f'among {filter_value_list}" (case-sensitive={case_sensitive})'
     )
 
     context = iterparse_nessus(get_input_source(args), tag="ReportHost")
@@ -124,7 +126,8 @@ def handle(args):
             finding_value = get_finding_value(host, finding, remove_by, None)
             if finding_value is None:
                 logger.debug(
-                    f'Filter property "{remove_by}" of finding titled "{finding_name}" for host named "{host_name}" (IP={ip}, FQDN={fqdn}) not found, therefore there is not a match.'
+                    f'Filter property "{remove_by}" of finding titled "{finding_name}" for host named '
+                    f'"{host_name}" (IP={ip}, FQDN={fqdn}) not found, therefore there is not a match.'
                 )
                 continue
 
@@ -136,13 +139,18 @@ def handle(args):
                 any_match = check_findingvalue_in_fvlist(remove_by, filter_value_list, finding_value, case_sensitive)
 
             if any_match and dry_run:
-                msg = f'Finding "{finding_name}" (plugin_id={finding_plugin_id}, port="{finding_port}", svc="{finding_svc}") for host named "{host_name}" (IP={ip}, FQDN={fqdn}) would have been removed using provided filter'
+                msg = (
+                    f'Finding "{finding_name}" (plugin_id={finding_plugin_id}, port="{finding_port}", '
+                    f'svc="{finding_svc}") for host named "{host_name}" (IP={ip}, '
+                    f"FQDN={fqdn}) would have been removed using provided filter"
+                )
                 print(msg)
                 dry_run_res.append(msg)
 
             elif any_match:
                 logger.debug(
-                    f'Removing finding "{finding_name}" (plugin_id={finding_plugin_id}, port="{finding_port}", svc="{finding_svc}") for host named "{host_name}" (IP={ip}, FQDN={fqdn})'
+                    f'Removing finding "{finding_name}" (plugin_id={finding_plugin_id}, port="{finding_port}", '
+                    f'svc="{finding_svc}") for host named "{host_name}" (IP={ip}, FQDN={fqdn})'
                 )
                 finding.getparent().remove(finding)
 
@@ -151,12 +159,16 @@ def handle(args):
 
         if remove_empty_hosts and not dry_run and not host_has_vulns:
             logger.debug(
-                f"Because host {host_name} (IP={ip}, FQDN={fqdn}) had all of its findings deleted and --remove-empty-hosts was used, this host will be entirely removed from the output"
+                f"Because host {host_name} (IP={ip}, FQDN={fqdn}) had all of its findings deleted and "
+                f"--remove-empty-hosts was used, this host will be entirely removed from the output"
             )
             host.getparent().remove(host)
 
         elif remove_empty_hosts and not host_has_vulns:  # its a dry_run
-            msg = f"Because host {host_name} (IP={ip}, FQDN={fqdn}) had all of its findings deleted and --remove-empty-hosts was used, this host would be entirely removed from the output"
+            msg = (
+                f"Because host {host_name} (IP={ip}, FQDN={fqdn}) had all of its findings deleted and "
+                "--remove-empty-hosts was used, this host would be entirely removed from the output"
+            )
             print(msg)
             dry_run_res.append(msg)
 
@@ -189,7 +201,8 @@ def check_findingvalue_in_fvlist(
 
 def determine_match(remove_by: FilterParameters, filter_value: str, finding_value: str, case_sensitive: bool):
     logger.debug(
-        f"Determining if '{finding_value}' {'(with case-sensitivity) ' if case_sensitive else ''}matches filter value '{filter_value}' with filter logic for {remove_by}."
+        f"Determining if '{finding_value}' {'(with case-sensitivity) ' if case_sensitive else ''}matches filter "
+        f"value '{filter_value}' with filter logic for {remove_by}."
     )
 
     if remove_by == FilterParameters.ip:
@@ -205,7 +218,8 @@ def determine_match(remove_by: FilterParameters, filter_value: str, finding_valu
         values_match = finding_value.lower() == filter_value.lower()
 
     logger.debug(
-        f"Determined that '{filter_value}' preliminarily {'does' if values_match else 'does not'} match the provided filter"
+        f"Determined that '{filter_value}' preliminarily {'does' if values_match else 'does not'}"
+        f" match the provided filter"
     )
     return values_match
 

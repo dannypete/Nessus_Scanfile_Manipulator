@@ -17,6 +17,7 @@ from common.models.report_host.host_scan_metadata import ReportHostScanMetadata
 from common.models.scanner.scan_job import ScanJob
 from common.models.scanner.scanner_plugin import ScannerPlugin
 from common.models.scanner.scanner_type import ScannerType
+from common.models.views import create_views
 from common.utils import (
     DuplicateScanFileError,
     MalformedNessusError,
@@ -55,6 +56,7 @@ def init_db(url="", echo=False) -> None:
 
     logging.debug("Creating tables if they do not exist")
     Base.metadata.create_all(ENGINE)
+    create_views(ENGINE)
 
 
 def insert_ignore_existing(session: Session, model, rows: list[dict], key_columns: list[str]) -> None:
@@ -71,33 +73,29 @@ def insert_scan_details(args, input_file: str):
     policy_name, preferences = get_nessus_scan_preferences(input_file)
     ctx = f'"{input_file}": <Policy>'
 
-    bar_widgets = lambda _: [
-        " ",
-        progressbar.Counter(),
-        " ",
-        progressbar.BouncingBar(marker="=", left="[", right="]"),
-        " ",
-        progressbar.Timer(),
-    ]
+    def _get_bar_widgets(_):
+        return [
+            " ",
+            progressbar.Counter(),
+            " ",
+            progressbar.BouncingBar(marker="=", left="[", right="]"),
+            " ",
+            progressbar.Timer(),
+        ]
 
     with Session(ENGINE) as session, progressbar.MultiBar(fd=stdout) as both_bar:
-        # host_bar, host_metadata_bar, finding_bar, scanner_plugin_bar = None, None, None, None
         host_bar, finding_bar = None, None
 
         if not args.debug:
             both_bar["Hosts"] = progressbar.ProgressBar(
-                widgets=bar_widgets("Hosts"), max_value=progressbar.UnknownLength
+                widgets=_get_bar_widgets("Hosts"), max_value=progressbar.UnknownLength
             )
-            # both_bar["HostMetadata"] = progressbar.ProgressBar(widgets=bar_widgets("HostMetadata"), max_value=progressbar.UnknownLength)
             both_bar["Findings"] = progressbar.ProgressBar(
-                widgets=bar_widgets("Findings"), max_value=progressbar.UnknownLength
+                widgets=_get_bar_widgets("Findings"), max_value=progressbar.UnknownLength
             )
-            # both_bar["ScannerPlugins"] = progressbar.ProgressBar(widgets=bar_widgets("ScannerPlugins"), max_value=progressbar.UnknownLength)
 
             host_bar = both_bar["Hosts"]
-            # host_metadata_bar = both_bar["HostMetadata"]
             finding_bar = both_bar["Findings"]
-            # scanner_plugin_bar = both_bar["ScannerPlugins"]
 
         logger.debug(f"Getting or creating scanner type {SCANNER}")
         ScannerType.get_or_create(session, name=SCANNER)
@@ -191,10 +189,6 @@ def insert_scan_details(args, input_file: str):
                 defaults=dict(credentialed_scan=host_was_credentialed_scan),
             )
 
-            # if not args.debug:
-            #     assert host_metadata_bar is not None, "host_bar should not be None at this point"
-            #     host_metadata_bar.increment()
-
             session.flush()
 
             host_findings = []
@@ -221,10 +215,6 @@ def insert_scan_details(args, input_file: str):
                 ScannerPlugin.get_or_create(
                     session, plugin_id=plugin_id, scanner_type_name=SCANNER, defaults=dict(plugin_type=plugin_type)
                 )
-
-                # if not args.debug:
-                #     assert scanner_plugin_bar is not None, "scanner_plugin_bar should not be None at this point"
-                #     scanner_plugin_bar.increment()
 
                 host_findings.append(
                     dict(
@@ -261,9 +251,5 @@ def insert_scan_details(args, input_file: str):
         if not args.debug:
             assert finding_bar is not None, "finding_bar should not be None at this point"
             assert host_bar is not None, "host_bar should not be None at this point"
-            # assert host_metadata_bar is not None, "host_metadata_bar should not be None at this point"
-            # assert scanner_plugin_bar is not None, "scanner_plugin_bar should not be None at this point"
             finding_bar.finish()
             host_bar.finish()
-            # host_metadata_bar.finish()
-            # scanner_plugin_bar.finish()
