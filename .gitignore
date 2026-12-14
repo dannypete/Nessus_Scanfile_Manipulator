@@ -133,3 +133,4 @@ dmypy.json
 resources
 */__pycache__
 *.db
+.ruff_cache

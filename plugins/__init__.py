@@ -19,15 +19,14 @@ import importlib
 import logging
 import pkgutil
 
-
 logger = logging.Logger(__name__)
 
 
 def load_plugins(subparser):
     plugins = []
     for _, name, ispkg in pkgutil.iter_modules(__path__):
-            if not ispkg:
-                plugin_module = importlib.import_module(__name__ + "." + name)
-                plugin_module.insert_subparser(subparser)
-                plugins.append(plugin_module)
+        if not ispkg:
+            plugin_module = importlib.import_module(__name__ + "." + name)
+            plugin_module.insert_subparser(subparser)
+            plugins.append(plugin_module)
     return plugins

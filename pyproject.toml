@@ -1,0 +1,15 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # style errors and warnings (pycodestyle)
+    "F",        # real problems: unused imports and variables, undefined names (pyflakes)
+    "I",        # import sorting (isort)
+    "UP",       # outdated syntax for Python version
+    "B",        # common bug patterns (flake8-bugbear)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["common", "plugins"]
