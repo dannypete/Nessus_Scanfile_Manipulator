@@ -2,12 +2,14 @@ import datetime
 import hashlib
 import logging
 import os
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from sys import stdout
 
 import lxml.etree as ET
 import progressbar
 from sqlalchemy import create_engine, event, select
-from sqlalchemy.dialects import sqlite
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from common.models.base import Base
@@ -32,14 +34,11 @@ from common.utils import (
 )
 
 logger = logging.getLogger(__name__)
-# url = "sqlite:///testing.db"
-# url = "sqlite://"
+
 ENGINE = None
 
 # for now, only Nessus scans
 SCANNER = "TenableNessusPro"
-
-_INSERT_BY_DIALECT = {"sqlite": sqlite.insert, "postgresql": sqlite.insert}
 
 
 def init_db(url="", echo=False) -> None:
@@ -63,17 +62,27 @@ def insert_ignore_existing(session: Session, model, rows: list[dict], key_column
     """Insert rows, skipping any which already exist."""
     if not rows:
         return
-    insert = _INSERT_BY_DIALECT[session.get_bind().dialect.name]
+    insert: Callable
+    db_name = session.get_bind().dialect.name
+
+    if db_name == "sqlite":
+        insert = sqlite.insert
+    elif db_name == "postgresql":
+        insert = postgresql.insert
+    else:
+        raise NotImplementedError
+
     session.execute(insert(model).on_conflict_do_nothing(index_elements=key_columns), rows)
 
 
-def insert_scan_details(args, input_file: str):
+@contextmanager
+def progress_bars(*names: str, enabled: bool = True) -> Generator[tuple[progressbar.ProgressBar, ...]]:
+    """Show one counting progress bar per name, in order. Bars are always finished on exit.
 
-    file_sha256 = get_file_sha256(input_file)
-    policy_name, preferences = get_nessus_scan_preferences(input_file)
-    ctx = f'"{input_file}": <Policy>'
+    When disabled, yields a bar that does nothing.
+    """
 
-    def _get_bar_widgets(_):
+    def _get_bar_widgets() -> list:
         return [
             " ",
             progressbar.Counter(),
@@ -83,20 +92,30 @@ def insert_scan_details(args, input_file: str):
             progressbar.Timer(),
         ]
 
-    with Session(ENGINE) as session, progressbar.MultiBar(fd=stdout) as both_bar:
-        host_bar, finding_bar = None, None
+    if not enabled:
+        yield tuple(progressbar.NullBar() for _ in names)
+        return
 
-        if not args.debug:
-            both_bar["Hosts"] = progressbar.ProgressBar(
-                widgets=_get_bar_widgets("Hosts"), max_value=progressbar.UnknownLength
-            )
-            both_bar["Findings"] = progressbar.ProgressBar(
-                widgets=_get_bar_widgets("Findings"), max_value=progressbar.UnknownLength
-            )
+    with progressbar.MultiBar(fd=stdout) as multibar:
+        for name in names:
+            multibar[name] = progressbar.ProgressBar(widgets=_get_bar_widgets(), max_value=progressbar.UnknownLength)
+        try:
+            yield tuple(multibar[name] for name in names)
+        finally:
+            for name in names:
+                multibar[name].finish()
 
-            host_bar = both_bar["Hosts"]
-            finding_bar = both_bar["Findings"]
 
+def insert_scan_details(args, input_file: str):
+
+    file_sha256 = get_file_sha256(input_file)
+    policy_name, preferences = get_nessus_scan_preferences(input_file)
+    ctx = f'"{input_file}": <Policy>'
+
+    with (
+        Session(ENGINE) as session,
+        progress_bars("Hosts", "Findings", enabled=not args.debug) as (host_bar, finding_bar),
+    ):
         logger.debug(f"Getting or creating scanner type {SCANNER}")
         ScannerType.get_or_create(session, name=SCANNER)
 
@@ -173,9 +192,7 @@ def insert_scan_details(args, input_file: str):
                 session, name=report_host_name, ip_address=ip, defaults=dict(fqdn=fqdn, json=host_props)
             )
 
-            if not args.debug:
-                assert host_bar is not None, "host_bar should not be None at this point"
-                host_bar.increment()
+            host_bar.increment()
 
             logger.debug(f"Getting or creating scan metadata for host {report_host_name} with IP {ip} and FQDN {fqdn}")
             scan = ReportHostScanMetadata.get_or_create(
@@ -209,8 +226,6 @@ def insert_scan_details(args, input_file: str):
                 # not all plugins report plugin_output; default to empty string
                 plugin_output = finding.findtext("plugin_output", "")
 
-                assert scan is not None, "scan should not be None at this point"
-
                 logger.debug(f"Getting or creating scanner plugin {plugin_id} ({plugin_name}) with type {plugin_type}")
                 ScannerPlugin.get_or_create(
                     session, plugin_id=plugin_id, scanner_type_name=SCANNER, defaults=dict(plugin_type=plugin_type)
@@ -235,9 +250,7 @@ def insert_scan_details(args, input_file: str):
                     )
                 )
 
-                if not args.debug:
-                    assert finding_bar is not None, "finding_bar should not be None at this point"
-                    finding_bar.increment()
+                finding_bar.increment()
                 finding.clear()
 
             session.flush()
@@ -247,9 +260,3 @@ def insert_scan_details(args, input_file: str):
 
         duplicate_scan_job.ingesting_completed_at = datetime.datetime.now(datetime.UTC)
         session.commit()
-
-        if not args.debug:
-            assert finding_bar is not None, "finding_bar should not be None at this point"
-            assert host_bar is not None, "host_bar should not be None at this point"
-            finding_bar.finish()
-            host_bar.finish()
