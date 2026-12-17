@@ -47,12 +47,16 @@ if __name__ == "__main__":
     else:
         log_level = logging.WARN
 
-    logger.setLevel(log_level)
-    logger.addHandler(root_handler)
+    root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
+    root_logger.addHandler(root_handler)
 
     logger.debug(f"Args: {args}")
 
-    init_db(url=args.sql_file, echo=args.debug)
+    if args.debug:
+        logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)
+
+    init_db(url=args.sql_file)
 
     logger.debug("DB init completed")
 

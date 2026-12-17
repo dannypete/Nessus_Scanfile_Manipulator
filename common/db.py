@@ -2,16 +2,15 @@ import datetime
 import hashlib
 import logging
 import os
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
-from sys import stdout
+import sys
+from collections.abc import Callable
 
 import lxml.etree as ET
-import progressbar
 from sqlalchemy import create_engine, event, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
+from common.errors import DuplicateScanFileError, MalformedNessusError
 from common.models.base import Base
 from common.models.report_finding.finding import ReportFinding
 from common.models.report_host.host import ReportHost
@@ -20,9 +19,8 @@ from common.models.scanner.scan_job import ScanJob
 from common.models.scanner.scanner_plugin import ScannerPlugin
 from common.models.scanner.scanner_type import ScannerType
 from common.models.views import create_views
+from common.progress_bars import progress_bars
 from common.utils import (
-    DuplicateScanFileError,
-    MalformedNessusError,
     get_file_sha256,
     get_host_properties_dict,
     get_nessus_scan_preferences,
@@ -41,11 +39,11 @@ ENGINE = None
 SCANNER = "TenableNessusPro"
 
 
-def init_db(url="", echo=False) -> None:
+def init_db(url="") -> None:
     global ENGINE
     url = f"sqlite:///{url}"
-    logging.debug(f"Initializing DB with url {url} and echo={echo}")
-    ENGINE = create_engine(url=url, echo=echo)
+    logger.debug(f"Initializing DB with url {url}")
+    ENGINE = create_engine(url=url)
 
     @event.listens_for(ENGINE, "connect")
     def set_sqlite_pragma(dbapi_connection, dbapi_connection_record):
@@ -53,7 +51,7 @@ def init_db(url="", echo=False) -> None:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    logging.debug("Creating tables if they do not exist")
+    logger.debug("Creating tables if they do not exist")
     Base.metadata.create_all(ENGINE)
     create_views(ENGINE)
 
@@ -75,37 +73,6 @@ def insert_ignore_existing(session: Session, model, rows: list[dict], key_column
     session.execute(insert(model).on_conflict_do_nothing(index_elements=key_columns), rows)
 
 
-@contextmanager
-def progress_bars(*names: str, enabled: bool = True) -> Generator[tuple[progressbar.ProgressBar, ...]]:
-    """Show one counting progress bar per name, in order. Bars are always finished on exit.
-
-    When disabled, yields a bar that does nothing.
-    """
-
-    def _get_bar_widgets() -> list:
-        return [
-            " ",
-            progressbar.Counter(),
-            " ",
-            progressbar.BouncingBar(marker="=", left="[", right="]"),
-            " ",
-            progressbar.Timer(),
-        ]
-
-    if not enabled:
-        yield tuple(progressbar.NullBar() for _ in names)
-        return
-
-    with progressbar.MultiBar(fd=stdout) as multibar:
-        for name in names:
-            multibar[name] = progressbar.ProgressBar(widgets=_get_bar_widgets(), max_value=progressbar.UnknownLength)
-        try:
-            yield tuple(multibar[name] for name in names)
-        finally:
-            for name in names:
-                multibar[name].finish()
-
-
 def insert_scan_details(args, input_file: str):
 
     file_sha256 = get_file_sha256(input_file)
@@ -114,7 +81,7 @@ def insert_scan_details(args, input_file: str):
 
     with (
         Session(ENGINE) as session,
-        progress_bars("Hosts", "Findings", enabled=not args.debug) as (host_bar, finding_bar),
+        progress_bars("Hosts", "Findings", enabled=sys.stderr.isatty()) as (host_bar, finding_bar),
     ):
         logger.debug(f"Getting or creating scanner type {SCANNER}")
         ScannerType.get_or_create(session, name=SCANNER)

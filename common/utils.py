@@ -5,17 +5,11 @@ from typing import BinaryIO
 
 import lxml.etree as ET
 
+from common.errors import MalformedNessusError
+
 logger = logging.getLogger(__name__)
 
 _SAFE_PARSER_ARGS = dict(no_network=True, resolve_entities=False, load_dtd=False)
-
-
-class MalformedNessusError(ValueError):
-    """A .nessus export is missing data this tool expects and requires."""
-
-
-class DuplicateScanFileError(Exception):
-    """A .nessus file with the same SHA256 hash has already been ingested."""
 
 
 def get_host_properties_dict(host_properties_node) -> dict[str, str]:
